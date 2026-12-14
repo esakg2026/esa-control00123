@@ -65,10 +65,11 @@
     $('#md').innerHTML = `<div class="c cc2 tkc"><div class="hd"><div style="flex:1;min-width:0"><h2>${E(t.t)}</h2><div style="color:var(--mu);font-size:13px">${E(cn(t.cl))} · ${E(t.per || '')} · срок ${dRu(t.due)} · исполнитель ${E(en(t.emp))}${t.by ? ' · поручил: ' + E(t.by) : ''}</div></div>${stTxt}<button class="b" onclick="mx()" aria-label="Закрыть">✕</button></div><div class="bd2">
       ${t.rc && st != 'done' ? `<div class="tg wa" style="display:block;white-space:normal;padding:10px"><b>Вернули на доработку:</b> ${E(t.rc)}</div>` : ''}
       ${t.fx ? `<div class="tg" style="display:block;white-space:normal;padding:10px"><b>Закрыта принудительно:</b> ${E(t.fx)}</div>` : ''}
-      <div class="sec"><div class="sb"><div class="kv"><span>Затрачено</span><b class="tm ${t.run ? 'run' : ''}" data-t="${t.id}">${fmt(spent(t))}</b></div><div class="kv"><span>План</span><b>${t.h ? t.h + ' ч' : '—'}</b></div><div class="kv"><span>Правила</span><b>${t.doc ? (t.wv ? 'документ не нужен (снято)' : 'нужен документ') : 'без документа'}${t.rev || S.role == 'acc' ? ' · с проверкой' : ''}</b></div>${t.q ? `<div class="kv"><span>Количество</span><b>${t.q}</b></div>` : ''}</div></div>
+      <div class="sec"><div class="sb"><div class="kv"><span>${(t.pv || []).length ? 'Время исполнителя' : 'Затрачено'}</span><b class="tm ${t.run ? 'run' : ''}" data-t="${t.id}">${fmt(tOwn(t))}</b></div>${tkPrev(t)}<div class="kv"><span>План</span><b>${t.h ? t.h + ' ч' : '—'}</b></div><div class="kv"><span>Правила</span><b>${t.doc ? (t.wv ? 'документ не нужен (снято)' : 'нужен документ') : 'без документа'}${t.rev || S.role == 'acc' ? ' · с проверкой' : ''}</b></div>${t.q ? `<div class="kv"><span>Количество</span><b>${t.q}</b></div>` : ''}</div></div>
       ${b && b.d ? `<div class="sec"><div class="st">Что сделать</div><div class="sb"><div class="full" style="white-space:pre-wrap">${E(b.d)}</div></div></div>` : ''}
       ${sub ? `<div class="sec"><div class="st">Подпункты: ${subDone(t)} из ${t.sub.length}</div><div class="sb"><div class="full sub">${sub}</div></div></div>` : ''}
       <div class="sec"><div class="st">Документы${t.doc && !t.wv ? ' <span class="tg wa">обязательны для закрытия</span>' : ''}<div class="sp"><button class="b s" onclick="mx();dOpen(${t.id})">📎 Открыть / загрузить (${docs.length})</button></div></div><div class="sb"><div class="full">${docs.map((d) => `<div>📄 ${E(d.n)} <span style="color:var(--mu);font-size:12px">${E(d.by || d.lg || '')}</span></div>`).join('') || '<span style="color:var(--mu)">Не прикреплены</span>'}</div></div></div>
+      ${tkHist(t)}
       <div class="sec"><div class="st">Заметка исполнителя</div><div class="sb"><textarea class="full" id="tk_nt" rows="3" placeholder="Нюансы по задаче — чтобы вспомнить позже" ${ro ? 'disabled' : ''} onblur="tkNote(${t.id})">${E(t.nt || '')}</textarea><span class="full" style="font-size:12px;color:var(--mu)">Сохраняется, когда вы выходите из поля</span></div></div>
       <div class="row">${act.join('')}</div></div></div>`;
     $('#md').className = 'on';
@@ -82,7 +83,7 @@
     document.getElementById('fx_ok').onclick = () => {
       const v = document.getElementById('fx_t').value.trim();
       if (v.length < 3) { document.getElementById('fx_e').innerHTML = '<div class="tg er" style="display:block;padding:8px">Укажите причину.</div>'; return; }
-      if (t.run) { t.sp += (Date.now() - t.run) / 1000; t.run = 0; }
+      tmStop(t);
       t.fx = v.slice(0, 300); t.st = 'done'; t.dd = TD(); t.ok = t.due >= TD(); t.ut = Date.now(); delete t.rc;
       logA('закрыл принудительно: ' + t.t + ' · ' + cn(t.cl) + ' — ' + t.fx); save(); mx(); toast('Задача закрыта'); go();
     };
@@ -146,7 +147,7 @@
   /* ---------- Вкладки «Я поручил» и «Поручено мне» ---------- */
   const gave = () => S.tasks.filter((t) => t.by && t.emp != ME && (ME == null ? t.by == 'руководитель' : t.by == en(ME)) && (t.st != 'done' || (t.dd && t.dd >= iso(-30))));
   const tome = () => (ME == null ? [] : S.tasks.filter((t) => t.by && t.emp == ME && t.st != 'done'));
-  window.tkUnassign = function (id) { const t = T(id); if (!t) return; if (t.st == 'done') { toast('Задача уже выполнена — отменить нельзя'); return; } ask('Отозвать поручение «' + t.t + '» у ' + en(t.emp) + '? Задача будет удалена.', () => { S.tasks = S.tasks.filter((x) => x.id != id); logA('отозвал поручение: ' + t.t + ' · ' + en(t.emp)); save(); toast('Поручение отозвано'); go(); }); };
+  window.tkUnassign = function (id) { const t = T(id); if (!t) return; if (t.st == 'done') { toast('Задача уже выполнена — отменить нельзя'); return; } ask('Отозвать поручение «' + t.t + '» у ' + en(t.emp) + '? Задача будет удалена.', () => { tmStop(t); S.tasks = S.tasks.filter((x) => x.id != id); logA('отозвал поручение: ' + t.t + ' · ' + en(t.emp)); save(); toast('Поручение отозвано'); go(); }); };
   const _tk = V.tk;
   V.tk = function () {
     const g = gave(), m = tome();
@@ -189,7 +190,7 @@
     const R = S.tasks.filter((t) => t.run && (ME == null ? true : t.emp == ME)).slice(0, 2);
     let el = document.getElementById('tbar');
     if (!R.length) { if (el) el.remove(); return; }
-    const h = R.map((t) => `<span class="run" title="${E(t.t)} · ${E(cn(t.cl))}"><span style="color:var(--ac)">●</span><b onclick="tkCard(${t.id})" style="cursor:pointer">${E(t.t)}</b><span class="tm run" data-t="${t.id}">${fmt(spent(t))}</span><button class="b s" onclick="tg(${t.id})" aria-label="Пауза">⏸</button><button class="b s g" onclick="dnc(${t.id})" aria-label="Выполнено">✓</button></span>`).join('');
+    const h = R.map((t) => `<span class="run" title="${E(t.t)} · ${E(cn(t.cl))}"><span style="color:var(--ac)">●</span><b onclick="tkCard(${t.id})" style="cursor:pointer">${E(t.t)}</b><span class="tm run" data-t="${t.id}">${fmt(tOwn(t))}</span><button class="b s" onclick="tg(${t.id})" aria-label="Пауза">⏸</button><button class="b s g" onclick="dnc(${t.id})" aria-label="Выполнено">✓</button></span>`).join('');
     if (!el) { const h1 = tb.querySelector('h1'); if (!h1) return; h1.insertAdjacentHTML('afterend', '<div id="tbar"></div>'); el = document.getElementById('tbar'); h1.style.marginRight = '0'; }
     el.innerHTML = h;
   }

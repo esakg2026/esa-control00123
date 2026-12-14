@@ -22,10 +22,10 @@
     const m = DM(), Tm = S.tasks.filter((t) => t.due && t.due.slice(0, 7) == m), cur = TD().slice(0, 7);
     const odAll = (L) => L.filter(od).length;
     // по сотрудникам (просрочено — сейчас, вне периода)
-    const emps = S.emps.filter((e) => Tm.some((t) => t.emp == e.id) || S.tasks.some((t) => t.emp == e.id && od(t)));
+    const emps = S.emps.filter((e) => Tm.some((t) => t.emp == e.id || (t.pv || []).some((x) => x.e == e.id)) || S.tasks.some((t) => t.emp == e.id && od(t)));
     const byEmp = emps.map((e) => {
-      const L = Tm.filter((t) => t.emp == e.id), a = agg(L); a.od = odAll(S.tasks.filter((t) => t.emp == e.id));
-      const cls = [...new Set(L.map((t) => t.cl))].map((cl) => { const LL = L.filter((t) => t.cl == cl), b = agg(LL); b.od = odAll(S.tasks.filter((t) => t.emp == e.id && t.cl == cl)); return [cl, b]; }).sort((x, y) => y[1].od - x[1].od || y[1].n - x[1].n);
+      const L = Tm.filter((t) => t.emp == e.id), a = agg(L); a.sec = empSec(e.id, Tm); a.od = odAll(S.tasks.filter((t) => t.emp == e.id));
+      const cls = [...new Set(L.map((t) => t.cl))].map((cl) => { const LL = L.filter((t) => t.cl == cl), b = agg(LL); b.sec = empSec(e.id, Tm.filter((t) => t.cl == cl)); b.od = odAll(S.tasks.filter((t) => t.emp == e.id && t.cl == cl)); return [cl, b]; }).sort((x, y) => y[1].od - x[1].od || y[1].n - x[1].n);
       return [e, a, cls];
     }).sort((x, y) => y[1].od - x[1].od || y[1].n - x[1].n);
     const empH = byEmp.map(([e, a, cls]) => row(`<b style="cursor:pointer" onclick="dsTog(${e.id})">${OPEN[e.id] ? '▾' : '▸'} ${E(e.n)}</b> <span class="tg">${ROLES[e.r]}</span>${e.off ? ' <span class="tg er">доступ отключён</span>' : ''}`, a) + (OPEN[e.id] ? cls.map(([cl, b]) => row(E(cn(cl)), b, 'style="background:var(--soft)"', 30)).join('') || `<tr><td colspan=7 style="padding-left:30px;color:var(--mu)">В этом месяце задач нет</td></tr>` : '')).join('');

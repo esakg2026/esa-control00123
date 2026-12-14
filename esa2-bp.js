@@ -181,7 +181,7 @@
     const c = S.clients.find((x) => x.id == SC); if (!c || !own()) return;
     const old = c.sm || { it: {} }, sm = collect(c);
     const offNow = Object.keys(sm.it).filter((id) => !sm.it[id].on && (old.it[id] ? old.it[id].on : smItem(c, bps().find((b) => b.id == id) || { tax: [], fl: [], cat: '', per: '' }).on));
-    const fut = S.tasks.filter((t) => t.cl == c.id && t.bp && offNow.includes(t.bp) && t.st == 'new' && !t.sp && t.due >= TD());
+    const fut = S.tasks.filter((t) => t.cl == c.id && t.bp && offNow.includes(t.bp) && t.st == 'new' && !t.sp && !t.pv && t.due >= TD());
     const done = (delFut) => {
       sm.at = Date.now(); c.sm = sm;
       if (JSON.stringify(c).length > 29000) { toast('Смета слишком большая для одной записи: уберите часть доп. услуг'); return; }

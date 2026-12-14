@@ -273,7 +273,7 @@
     const apply = (moveTasks) => {
       Object.keys(c).forEach((x) => { if (!(x in n)) delete c[x]; }); Object.assign(c, n);
       let moved = 0;
-      if (moveTasks) S.tasks.forEach((t) => { if (t.cl == c.id && t.st != 'done' && t.st != 'rev' && t.au == null && (t.emp == moveTasks.from || !moveTasks.from)) { t.emp = c.ex; t.ut = Date.now(); moved++; } });
+      if (moveTasks) S.tasks.forEach((t) => { if (t.cl == c.id && t.st != 'done' && t.st != 'rev' && t.au == null && (t.emp == moveTasks.from || !moveTasks.from)) { if (t.emp != c.ex) { tkMove(t, c.ex); moved++; } } });
       logA('изменил карточку клиента «' + c.n + '»: ' + SECS.find((s) => s[0] == k)[2] + (moved ? ' (передано задач: ' + moved + ')' : ''));
       ED = null; ERR = ''; save(); toast(moved ? 'Сохранено. Задач передано новому исполнителю: ' + moved : 'Сохранено'); render(); go();
     };
@@ -371,7 +371,7 @@
       else { const u = U(), q = u.find((x) => x.ws == CU && x.emp == id); if (q) { q.on = 0; saveU(u); } }
     }
     let nt = 0, nc = 0;
-    S.tasks.forEach((t) => { if (t.emp == id && t.st != 'done') { t.emp = to; t.ut = Date.now(); if (t.run) { t.sp += (Date.now() - t.run) / 1000; t.run = 0; } nt++; } });
+    S.tasks.forEach((t) => { if (t.emp == id && t.st != 'done') { tkMove(t, to); nt++; } });
     S.clients.forEach((c) => { let ch = 0; if (c.ex == id) { c.ex = to; ch = 1; } if (c.ch == id) { const r = S.emps.find((x) => x.id == to); if (r && r.r == 'chief') c.ch = to; else c.ch = (chiefs().find((x) => x.id != id) || { id: to }).id; ch = 1; } nc += ch; });
     e.fd = d;
     e.off = true;
