@@ -115,9 +115,13 @@
     st: 'Сотрудники: поиск по ФИО и телефону, карточка с датами, «Уволить и передать работу» — работа уходит выбранному сотруднику, вход отключается.',
     qa: 'Аудит качества: вердикт по каждой закрытой задаче периода и чек-лист. Замечания передаются исполнителю задачей и закрываются, когда задача выполнена.',
     au: 'Автоаудит: программа сама читает принятые Excel-отчёты (НДС, НсП, Форма 161, ОСВ, косвенные налоги, налог на прибыль) и сверяет суммы.',
+    me: 'Микромир: процент сданных плановых задач, просрочки и график за полгода. У главбуха — ещё и команда на его клиентах.',
+    ck: 'Чеклист: слева клиенты, сверху задачи месяца. Нажмите на кружок, чтобы открыть задачу.',
+    mc: 'Мои клиенты: поиск, отбор по статусу и режиму, карточка. Главбух может править карточки и сметы своих клиентов.',
+    fd: 'Фото рабочего дня: день по часам из записей таймера. Пробелы в своём дне можно подписать кнопками: обед, звонки, совещание.',
     set: 'Настройки: профиль компании, бизнес-процессы, ставки, сферы и группы, тарифы, справочники.'
   };
-  const DOCSEC = { dash: 'dash', cl: 'clients', sm: 'smeta', tk: 'tasks', st: 'employees', au: 'autoaudit', qa: 'qa', lg: 'log', set: 'settings', me: 'me', ck: 'me', mc: 'me' };
+  const DOCSEC = { dash: 'dash', cl: 'clients', sm: 'smeta', tk: 'tasks', st: 'employees', au: 'autoaudit', qa: 'qa', lg: 'log', set: 'settings', me: 'me', ck: 'me', mc: 'me', fd: 'photo' };
   const BOOK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M8 7h7M8 11h5"/></svg>';
   window.docOpen = function (sec) { const s = sec || DOCSEC[S && S.view] || 'start'; const w = window.open('docs.html#' + s, '_blank', 'noopener'); if (!w) location.href = 'docs.html#' + s; };
   window.hpOpen = function () {
