@@ -4,17 +4,17 @@
   'use strict';
   const own = () => ME == null && S && S.role == 'admin';
   const h1 = (n) => Math.round(n / 360) / 10;   // секунды → часы с 1 знаком
-  const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
+  const pct = (a, b) => (b ? Math.floor((a / b) * 100) + '%' : '—');
 
   /* ---------- Руководитель 2.0: по сотрудникам и по компаниям ---------- */
   let OPEN = {};
   window.dsTog = (id) => { OPEN[id] = !OPEN[id]; go(); };
   function agg(L) {
-    const done = L.filter((t) => t.st == 'done'), ok = done.filter((t) => t.ok).length;
+    const done = L.filter((t) => t.st == 'done' || t.st == 'rev'), ok = done.filter((t) => t.ok).length;
     return { n: L.length, done: done.length, ok, late: done.length - ok, rev: L.filter((t) => t.st == 'rev').length, od: L.filter(od).length, sec: L.reduce((a, t) => a + spent(t), 0), plan: L.reduce((a, t) => a + (+t.h || 0), 0) };
   }
   const row = (name, a, extra, pad) => `<tr ${extra || ''}><td style="padding-left:${pad || 8}px">${name}</td><td class="tm">${a.n}</td><td class="tm">${a.done} <span style="color:var(--mu)">(${pct(a.done, a.n)})</span></td><td class="tm" style="color:${a.done && a.ok / a.done < 0.7 ? 'var(--er)' : 'var(--ok)'}">${pct(a.ok, a.done)}</td><td>${a.od ? `<span class="tg er">${a.od}</span>` : '0'}</td><td>${a.rev ? `<span class="tg wa">${a.rev}</span>` : '0'}</td><td class="tm">${h1(a.sec)} ч${a.plan ? ` <span style="color:var(--mu)">/ план ${Math.round(a.plan * 10) / 10}</span>` : ''}</td></tr>`;
-  const head = (first) => `<tr><th>${first}</th><th>Задач</th><th>Выполнено</th><th>Вовремя</th><th>Просрочено сейчас</th><th>На проверке</th><th>Время</th></tr>`;
+  const head = (first) => `<tr><th>${first}</th><th>Задач</th><th title="Сдано на проверку или принято">Сдано</th><th>Вовремя</th><th>Просрочено сейчас</th><th>На проверке</th><th>Время</th></tr>`;
   const _dash = V.dash;
   V.dash = function () {
     const base = _dash.call(V);
@@ -125,7 +125,7 @@
     modal(`<h3>Нужна помощь?</h3><p><b>${E(TITLE[v] || '')}</b><br>${E(t)}</p><p style="color:var(--mu);font-size:13px">Горячие клавиши: Esc — закрыть окно.</p><div class="row"><button class="b p" onclick="mx();docOpen()">${BOOK} Открыть справку</button><button class="b" onclick="mx();sup()">✉ Написать в техподдержку</button><button class="b" onclick="mx()">Понятно</button></div>`);
   };
   window.pmOpen = function () {
-    const nm = ME != null ? en(ME) : (LG || CU || ''), role = ME != null ? ROLES[S.role] : 'Руководитель';
+    const nm = ME != null ? en(ME) : (LG || CU || ''), role = ME != null ? ROLES[S.rr || S.role] : 'Руководитель';
     modal(`<h3>${E(nm)}</h3><p style="color:var(--mu);margin:0">${E(role)}${S.prof && S.prof.name ? ' · ' + E(S.prof.name) : ''}</p><div class="row" style="margin-top:10px">${ONL ? `<button class="b" onclick="mx();pwForm()">Сменить пароль</button>` : ''}${own() ? `<button class="b" onclick="mx();S.view='set';go()">Настройки</button>` : ''}<button class="b r" onclick="mx();out()">Выйти</button></div>`);
   };
   const _go = window.go;

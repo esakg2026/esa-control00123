@@ -14,6 +14,8 @@
   const FL = () => (window.ESA2 ? window.ESA2.FLAGS : []);
   const flLbl = (k) => (FL().find((x) => x[0] == k) || [k, k])[1];
   const own = () => ME == null && S && S.role == 'admin';
+  // Смету ведёт руководитель, а главбух — у своих клиентов
+  const canSm = (c) => own() || !!(S && S.rr == 'chief' && SYNC.cfg && c && c.ch == ME);
   const W = (ms) => new Promise((r) => setTimeout(r, ms));
   const money0 = (n) => Math.round(+n || 0).toLocaleString('ru-RU') + ' сом';
   const opt = (arr, v, empty) => (empty != null ? `<option value=''>${E(empty)}</option>` : '') + arr.map((x) => { const k = Array.isArray(x) ? x[0] : x, t = Array.isArray(x) ? x[1] : x; return `<option value="${E(k)}" ${String(k) == String(v == null ? '' : v) ? 'selected' : ''}>${E(t)}</option>`; }).join('');
@@ -125,7 +127,7 @@
   function smRender() {
     const c = S.clients.find((x) => x.id == SC); if (!c) { mx(); return; }
     if (!bps().length) { $('#md').innerHTML = `<div class="c"><h3>Смета: ${E(c.n)}</h3><p>Каталог бизнес-процессов пуст. Сначала загрузите стандартный каталог (92 процесса) или добавьте свои.</p><div class="row">${own() ? `<button class="b p" onclick="bpLoadStd().then(()=>smOpen(${c.id}))">Загрузить стандартный каталог</button>` : ''}<button class="b" onclick="mx()">Закрыть</button></div></div>`; $('#md').className = 'on'; return; }
-    const ro = !own(), ym = TD().slice(0, 7), T = smTotal(c);
+    const ro = !canSm(c), ym = TD().slice(0, 7), T = smTotal(c);
     const groups = {}; bps().forEach((b) => { const it = smItem(c, b); if (!it.on && !it.fit.ok && !(c.sm && c.sm.it && c.sm.it[b.id])) return; (groups[b.sp || 'Без сферы'] = groups[b.sp || 'Без сферы'] || []).push([b, it]); });
     const empSel = (b, it) => `<select data-k="emp" ${ro ? 'disabled' : ''}>${opt([[0, 'Исполнитель клиента']].concat(S.emps.filter((e) => !e.off).map((e) => [e.id, e.n])), it.emp && it.emp != empOf(c) ? it.emp : 0)}</select>`;
     const row = ([b, it]) => `<div class="sec smr" data-bp="${b.id}" style="border-radius:10px"><div class="st" style="font-weight:500;flex-wrap:wrap"><label style="display:flex;gap:8px;align-items:center;flex:1;min-width:240px"><input type="checkbox" data-k="on" ${it.on ? 'checked' : ''} ${ro ? 'disabled' : ''}> <span><b>${E(b.n)}</b><br><span style="font-size:12px;color:var(--mu)">${E(schedTxt(b, it.day))}${b.min ? ' · ' + b.min + ' мин' : ''}${b.doc ? ' · нужен документ' : ''}${b.rev ? ' · с проверкой' : ''}</span></span></label>
@@ -136,15 +138,20 @@
     const manual = bps().filter((b) => !fit(b, c).ok);
     $('#md').innerHTML = `<div class="c cc2"><div class="hd"><div style="flex:1;min-width:0"><h2>Смета: ${E(c.n)}</h2><div style="color:var(--mu);font-size:13px">${c.reg ? E(c.reg) + ' · ' : 'режим не указан · '}тариф ${E(c.tar || '—')} · исполнитель ${E(en(empOf(c)))}${c.sm && c.sm.at ? ' · сохранена ' + new Date(c.sm.at).toLocaleString('ru-RU') : ' · ещё не сохранялась'}</div></div>
       <div style="text-align:right"><span style="font-size:12px;color:var(--mu)">ИТОГО в месяц</span><br><b id="sm_tot" style="font-size:20px">${money0(T.total)}</b><br><span style="font-size:11px;color:var(--mu)">тариф ${money0(T.tar)} + доп. ${money0(T.extra)}</span></div>
-      ${ro ? '' : `<button class="b p" onclick="smSave()">Сохранить</button>`}<button class="b" onclick="smPdf()">PDF</button><button class="b" onclick="smClose()" aria-label="Закрыть">✕</button></div>
+      ${ro ? '' : `<button class="b p" onclick="smSave()" id="sm_sv">Сохранить</button>`}<button class="b" onclick="smPdf()">PDF</button><button class="b" onclick="smClose()" aria-label="Закрыть">✕</button></div>
       <div class="bd2" oninput="smDirty()" onchange="smDirty()">${!c.reg ? '<div class="tg wa" style="display:block;white-space:normal;padding:8px">У клиента не указан режим налогообложения — налоговые процессы не подобраны. Укажите режим в карточке клиента.</div>' : ''}
       ${Object.entries(groups).map(([sp, L]) => `<div><h3 style="font-size:13px;color:var(--mu);text-transform:uppercase;margin:6px 0">${E(sp)}</h3><div style="display:grid;gap:6px">${L.map(row).join('')}</div></div>`).join('')}
       <div class="sec"><div class="st">Дополнительные услуги${ro ? '' : `<div class="sp"><button class="b s" onclick="smExAdd()">+ Добавить</button></div>`}</div><div class="sb"><div class="lst" id="sm_ex">${ex.map((x, i) => `<div class="row" data-ex="${i}"><b style="flex:1">${E(x.n)}</b><span class="tg ${x.ym ? 'wa' : ''}">${x.ym ? 'только ' + E(ymTxt(x.ym)) : 'постоянная'}</span><span class="tm">${money0((+x.price || 0) * Math.max(1, +x.q || 1))}</span>${ro ? '' : `<button class="b s r" onclick="smExDel(${i})" aria-label="Убрать">✕</button>`}</div>`).join('') || '<span style="color:var(--mu)">Нет дополнительных услуг</span>'}</div></div></div>
       ${ro ? '' : `<div class="row"><button class="b p" onclick="smSave()">Сохранить смету</button><button class="b" onclick="smSave(1)">Сохранить и создать задачи</button><span style="color:var(--mu);font-size:12px">Задачи создаются на ${PLH()} мес. вперёд по срокам процессов; уже созданные не дублируются.</span></div>`}</div></div>`;
     $('#md').className = 'on';
-    $('#md')._manual = manual;
+    $('#md')._manual = manual; if (!DIRTY) SNAP = snap(c);
   }
-  window.smDirty = () => { DIRTY = true; const c = S.clients.find((x) => x.id == SC); if (!c) return; const t = smTotal({ ...c, sm: collect(c) }); const e = document.getElementById('sm_tot'); if (e) e.textContent = money0(t.total); };
+  window.smDirty = () => { DIRTY = true; const c = S.clients.find((x) => x.id == SC); if (!c) return; const t = smTotal({ ...c, sm: collect(c) }); const e = document.getElementById('sm_tot'); if (e) e.textContent = money0(t.total); const n = smChg(c), b = document.getElementById('sm_sv'); if (b) b.textContent = n ? 'Сохранить · изменено: ' + n : 'Сохранить'; };
+  /* сколько строк сметы изменено; предупреждение при закрытии вкладки */
+  let SNAP = null;
+  const snap = (c) => { const o = {}; Object.entries(collect(c).it).forEach(([k, v]) => { o[k] = JSON.stringify(v); }); return o; };
+  const smChg = (c) => { if (!SNAP) return 0; const a = snap(c); return Object.keys(a).filter((k) => a[k] != SNAP[k]).length; };
+  addEventListener('beforeunload', (e) => { if (DIRTY && SC) { e.preventDefault(); e.returnValue = ''; } });
   window.smClose = () => { if (DIRTY) { ask('Смета изменена и не сохранена. Закрыть без сохранения?', () => { DIRTY = false; SC = null; mx(); }); return; } SC = null; mx(); };
   function collect(c) {
     const it = {};
@@ -178,7 +185,7 @@
   window.smExDel = (i) => { const c = S.clients.find((x) => x.id == SC); if (!c || !c.sm) return; c.sm.ex.splice(i, 1); DIRTY = true; smRender(); smDirty(); };
 
   window.smSave = function (mkTasks) {
-    const c = S.clients.find((x) => x.id == SC); if (!c || !own()) return;
+    const c = S.clients.find((x) => x.id == SC); if (!c || !canSm(c)) return;
     const old = c.sm || { it: {} }, sm = collect(c);
     const offNow = Object.keys(sm.it).filter((id) => !sm.it[id].on && (old.it[id] ? old.it[id].on : smItem(c, bps().find((b) => b.id == id) || { tax: [], fl: [], cat: '', per: '' }).on));
     const fut = S.tasks.filter((t) => t.cl == c.id && t.bp && offNow.includes(t.bp) && t.st == 'new' && !t.sp && !t.pv && t.due >= TD());
@@ -245,7 +252,7 @@
   /* ---------- БухСмета: список смет клиентов ---------- */
   const _sm = V.sm;
   V.sm = function () {
-    const base = _sm.call(V), L = CL().filter((c) => c.act);
+    const base = ME == null ? _sm.call(V) : '', L = CL().filter((c) => c.act);
     const rows = L.map((c) => { const T = smTotal(c); return `<tr><td><b style="cursor:pointer" onclick="smOpen(${c.id})">${E(c.n)}</b></td><td>${E(c.reg || '—')}</td><td>${E(en(empOf(c)))}</td><td>${T.n}</td><td class="tm">${money0(T.total)}</td><td style="font-size:12px">${c.sm && c.sm.at ? new Date(c.sm.at).toLocaleDateString('ru-RU') : '<span class="tg wa">не составлена</span>'}</td><td><button class="b s p" onclick="smOpen(${c.id})">Смета</button></td></tr>`; }).join('');
     const top = `<div class="c tw" style="margin-bottom:14px"><div class="row"><h3 style="margin:0;flex:1">Сметы клиентов (по каталогу бизнес-процессов)</h3>${own() ? `<button class="b s" onclick="bpList()">Каталог процессов (${bps().length})</button><button class="b s p" onclick="smGenAll()">Создать задачи по всем сметам</button>` : ''}</div>
       <table><tr><th>Клиент</th><th>Режим</th><th>Исполнитель</th><th>Услуг</th><th>Итого в месяц</th><th>Смета</th><th></th></tr>${rows || '<tr><td colspan=7>Нет активных клиентов</td></tr>'}</table></div>`;

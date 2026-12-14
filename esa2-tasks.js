@@ -49,6 +49,10 @@
     };
   };
 
+  const FXR = [['zero', 'Нулевой: операций, выручки, зарплаты не было'], ['quarter', 'Сдаётся раз в квартал, в этом месяце не нужно'], ['free', 'Клиент освобождён от этого отчёта'], ['other', 'Другое']];
+  /* Сколько сделано на самом деле (план — в смете) */
+  window.tkQn = function (id, v) { const t = T(id); if (!t || !canEdit(t)) return; v = Math.max(0, Math.min(9999, Math.round(+v || 0))); if (v) t.qn = v; else delete t.qn; t.ut = Date.now(); save(); toast('Количество сохранено'); };
+
   /* ---------- Карточка задачи ---------- */
   let TC = null;
   window.tkCard = function (id) {
@@ -65,7 +69,7 @@
     $('#md').innerHTML = `<div class="c cc2 tkc"><div class="hd"><div style="flex:1;min-width:0"><h2>${E(t.t)}</h2><div style="color:var(--mu);font-size:13px">${E(cn(t.cl))} · ${E(t.per || '')} · срок ${dRu(t.due)} · исполнитель ${E(en(t.emp))}${t.by ? ' · поручил: ' + E(t.by) : ''}</div></div>${stTxt}<button class="b" onclick="mx()" aria-label="Закрыть">✕</button></div><div class="bd2">
       ${t.rc && st != 'done' ? `<div class="tg wa" style="display:block;white-space:normal;padding:10px"><b>Вернули на доработку:</b> ${E(t.rc)}</div>` : ''}
       ${t.fx ? `<div class="tg" style="display:block;white-space:normal;padding:10px"><b>Закрыта принудительно:</b> ${E(t.fx)}</div>` : ''}
-      <div class="sec"><div class="sb"><div class="kv"><span>${(t.pv || []).length ? 'Время исполнителя' : 'Затрачено'}</span><b class="tm ${t.run ? 'run' : ''}" data-t="${t.id}">${fmt(tOwn(t))}</b></div>${tkPrev(t)}<div class="kv"><span>План</span><b>${t.h ? t.h + ' ч' : '—'}</b></div><div class="kv"><span>Правила</span><b>${t.doc ? (t.wv ? 'документ не нужен (снято)' : 'нужен документ') : 'без документа'}${t.rev || S.role == 'acc' ? ' · с проверкой' : ''}</b></div>${t.q ? `<div class="kv"><span>Количество</span><b>${t.q}</b></div>` : ''}</div></div>
+      <div class="sec"><div class="sb"><div class="kv"><span>${(t.pv || []).length ? 'Время исполнителя' : 'Затрачено'}</span><b class="tm ${t.run ? 'run' : ''}" data-t="${t.id}">${fmt(tOwn(t))}</b></div>${tkPrev(t)}<div class="kv"><span>План</span><b>${t.h ? t.h + ' ч' : '—'}</b></div><div class="kv"><span>Правила</span><b>${t.doc ? (t.wv ? 'документ не нужен (снято)' : 'нужен документ') : 'без документа'}${t.rev || S.role == 'acc' ? ' · с проверкой' : ''}</b></div>${t.q ? `<div class="kv"><span>Количество: план ${t.q}, факт</span><input type="number" min="0" max="9999" value="${t.qn == null ? t.q : t.qn}" style="width:90px" ${ro || st == 'done' ? 'disabled' : ''} onchange="tkQn(${t.id},this.value)"></div>` : ''}</div></div>
       ${b && b.d ? `<div class="sec"><div class="st">Что сделать</div><div class="sb"><div class="full" style="white-space:pre-wrap">${E(b.d)}</div></div></div>` : ''}
       ${sub ? `<div class="sec"><div class="st">Подпункты: ${subDone(t)} из ${t.sub.length}</div><div class="sb"><div class="full sub">${sub}</div></div></div>` : ''}
       <div class="sec"><div class="st">Документы${t.doc && !t.wv ? ' <span class="tg wa">обязательны для закрытия</span>' : ''}<div class="sp"><button class="b s" onclick="mx();dOpen(${t.id})">📎 Открыть / загрузить (${docs.length})</button></div></div><div class="sb"><div class="full">${docs.map((d) => `<div>📄 ${E(d.n)} <span style="color:var(--mu);font-size:12px">${E(d.by || d.lg || '')}</span></div>`).join('') || '<span style="color:var(--mu)">Не прикреплены</span>'}</div></div></div>
@@ -79,12 +83,12 @@
   window.tkWaive = function (id) { const t = T(id); if (!t || !boss()) return; ask('Снять требование документа для «' + t.t + '»? Задачу можно будет закрыть без файла.', () => { t.wv = 1; t.ut = Date.now(); logA('снял требование документа: ' + t.t + ' · ' + cn(t.cl)); save(); toast('Требование документа снято'); tkCard(id); go(); }); };
   window.tkForce = function (id) {
     const t = T(id); if (!t || !boss()) return;
-    modal(`<h3>Закрыть принудительно</h3><p><b>${E(t.t)}</b> · ${E(cn(t.cl))}. Задача закроется без документа и подпунктов. Причина попадёт в журнал и в задачу.</p><textarea id="fx_t" rows="3" placeholder="Причина (например: клиент сдал сам, работа не нужна в этом месяце)"></textarea><div id="fx_e"></div><div class="row"><button class="b r" id="fx_ok">Закрыть</button><button class="b" onclick="tkCard(${id})">Отмена</button></div>`);
+    modal(`<h3>Закрыть принудительно</h3><p><b>${E(t.t)}</b> · ${E(cn(t.cl))}. Задача закроется без документа и подпунктов. Причина попадёт в журнал и в задачу.</p><div class="kv"><span>Почему без документа</span>${FXR.map((x, i) => `<label style="display:flex;gap:8px;padding:3px 0"><input type="radio" name="fx_k" value="${x[0]}" ${i ? '' : 'checked'}> ${x[1]}</label>`).join('')}</div><textarea id="fx_t" rows="2" placeholder="Комментарий (для «Другое» обязателен)"></textarea><div id="fx_e"></div><div class="row"><button class="b r" id="fx_ok">Закрыть</button><button class="b" onclick="tkCard(${id})">Отмена</button></div>`);
     document.getElementById('fx_ok').onclick = () => {
-      const v = document.getElementById('fx_t').value.trim();
+      const k = document.querySelector('[name=fx_k]:checked').value, cm = document.getElementById('fx_t').value.trim(), v = k == 'other' ? cm : FXR.find((x) => x[0] == k)[1] + (cm ? '. ' + cm : '');
       if (v.length < 3) { document.getElementById('fx_e').innerHTML = '<div class="tg er" style="display:block;padding:8px">Укажите причину.</div>'; return; }
       tmStop(t);
-      t.fx = v.slice(0, 300); t.st = 'done'; t.dd = TD(); t.ok = t.due >= TD(); t.ut = Date.now(); delete t.rc;
+      t.fx = v.slice(0, 300); t.fk = k; t.st = 'done'; t.dd = TD(); t.ok = t.due >= TD(); t.ut = Date.now(); delete t.rc;
       logA('закрыл принудительно: ' + t.t + ' · ' + cn(t.cl) + ' — ' + t.fx); save(); mx(); toast('Задача закрыта'); go();
     };
   };

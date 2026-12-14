@@ -20,6 +20,8 @@
   /* ---------- Мелкие помощники ---------- */
   const W = (ms) => new Promise((r) => setTimeout(r, ms));
   const own = () => ME == null && S && S.role == 'admin';
+  // Главбух правит карточки своих клиентов, кроме разделов с паролями
+  const canEd = (c, k) => own() || !!(S && S.rr == 'chief' && SYNC.cfg && c && c.ch == ME && !['its', 'eds', 'banks', 'extras'].includes(k));
   const kno = (c) => { const x = KNO.find((k) => k[0] == c); return x ? x[0] + ' — ' + x[1] : (c || ''); };
   const dRu = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('.') : '—');
   const cst = (c) => c.stt || (c.act ? 'a' : 'p');
@@ -31,7 +33,7 @@
   const chiefs = () => S.emps.filter((e) => e.r == 'chief' && !eFired(e));
   const accs = () => S.emps.filter((e) => e.r == 'acc' && !eFired(e));
   const eFired = (e) => !!(e && e.fd && e.fd <= TD());
-  const EMODS = () => NAV.filter((n) => n[3].split(' ').includes('emp')).map((n) => [n[0], n[1]]);
+  const EMODS = () => NAV.filter((n) => /\b(emp|ec)\b/.test(n[3])).map((n) => [n[0], n[3].includes('ec') ? n[1] + ' (главбух)' : n[1]]);
   const fmtPh = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length == 12 && d.startsWith('996') ? '+996 (' + d.slice(3, 6) + ') ' + d.slice(6, 9) + '-' + d.slice(9) : p || ''; };
 
   /* ---------- Стили ---------- */
@@ -202,7 +204,7 @@
   function render() {
     const c = S.clients.find((x) => x.id == CC); if (!c) { mx(); return; }
     const s = cst(c), T = S.tasks.filter((t) => t.cl == c.id), done = T.filter((t) => t.st == 'done').sort((a, b) => (b.dd || b.due) > (a.dd || a.due) ? 1 : -1), open = T.filter((t) => t.st != 'done');
-    const sec = ([k, ic, t]) => `<div class="sec" id="sec_${k}"><div class="st"><span>${ic}</span>${t}<div class="sp">${ED == k ? `<button class="b s p" onclick="ccSave('${k}')">✓ Сохранить</button><button class="b s" onclick="ccEd(null)">Отмена</button>` : own() ? `<button class="b s" onclick="ccEd('${k}')" title="Изменить">${PEN}</button>` : ''}</div></div><div class="sb">${ED == k ? (ERR ? `<div class="err">${E(ERR)}</div>` : '') + edit(c, k) : view(c, k)}</div></div>`;
+    const sec = ([k, ic, t]) => `<div class="sec" id="sec_${k}"><div class="st"><span>${ic}</span>${t}<div class="sp">${ED == k ? `<button class="b s p" onclick="ccSave('${k}')">✓ Сохранить</button><button class="b s" onclick="ccEd(null)">Отмена</button>` : canEd(c, k) ? `<button class="b s" onclick="ccEd('${k}')" title="Изменить">${PEN}</button>` : ''}</div></div><div class="sb">${ED == k ? (ERR ? `<div class="err">${E(ERR)}</div>` : '') + edit(c, k) : view(c, k)}</div></div>`;
     const hasPw = c.its && c.its.pass || c.eds && (c.eds.pass || c.eds.esip) || (c.banks || []).some((b) => b.p);
     $('#md').innerHTML = `<div class="c cc2"><div class="hd"><div style="flex:1;min-width:0"><h2>${E(c.n)} <span class="tg ${s == 'a' ? 'ok' : s == 'z' ? 'er' : 'wa'}">${CSTAT[s]}</span></h2><div style="color:var(--mu);font-size:13px">${c.of ? E(c.of) + ' · ' : ''}ИНН ${val(c.inn)}${c.reg ? ' · ' + E(c.reg) : ''} · задач открыто ${open.length}, выполнено ${done.length}</div></div>${window.smOpen ? `<button class="b s p" onclick="if(ED){toast('Сначала сохраните или отмените правку раздела');return}smOpen(${c.id})">Смета</button>` : ''}${own() && window.VLT && VLT.on() && !VLT.open() ? `<button class="b s" onclick="VLT.ask(()=>ccRender())">🔒 Открыть сейф</button>` : ''}${own() && hasPw ? `<button class="b s" onclick="ccPw()">${SHOWPW ? 'Скрыть пароли' : 'Показать пароли'}</button>` : ''}${own() ? `<button class="b s r" onclick="mx();del(${c.id})">Удалить</button>` : ''}<button class="b" onclick="ccClose()" aria-label="Закрыть">✕</button></div>
       <div class="bd2">${SECS.map(sec).join('')}
@@ -217,9 +219,9 @@
   window.ccCopy = function (k) { const c = S.clients.find((x) => x.id == CC); if (!c || !own()) return; const v = PV(k == 'its' ? (c.its || {}).pass : k == 'eds' ? (c.eds || {}).pass : k == 'esi' ? (c.eds || {}).esip : k.startsWith('bank') ? ((c.banks || [])[+k.slice(4)] || {}).p : ''); try { navigator.clipboard.writeText(v || ''); } catch (e) { } toast('Скопировано'); };
 
   window.ccSave = async function (k) {
-    const c = S.clients.find((x) => x.id == CC); if (!c || !own()) return;
+    const c = S.clients.find((x) => x.id == CC); if (!c || !canEd(c, k)) return;
     const fail = (m) => { const sb = document.querySelector('#sec_' + k + ' .sb'); if (!sb) { ERR = m; render(); return; } let e = sb.querySelector('.err'); if (!e) { sb.insertAdjacentHTML('afterbegin', '<div class="err" role="alert"></div>'); e = sb.querySelector('.err'); } e.textContent = m; };
-    const n = { ...c };
+    const n = { ...c }, mine = !own();
     if (k == 'basic') {
       n.of = g('of'); n.n = g('n'); n.inn = (g('inn') || '').replace(/\s/g, ''); n.no = g('no') ? +g('no') : undefined; n.dinn = (g('dinn') || '').replace(/\s/g, ''); n.kno = g('kno'); n.av = g('av'); n.ettn = (g('ettn') || '').replace(/\s/g, '');
       if (!n.n) return fail('Укажите название клиента.');
@@ -266,6 +268,7 @@
       n.folder = g('folder'); n.acc = g('acc');
       if (!okUrl(n.folder)) return fail('Ссылка на папку должна начинаться с http:// или https://');
     } else if (k == 'notes') { n.note = g('note'); }
+    if (mine) ['ch', 'no'].forEach((x) => { n[x] = c[x]; });
     Object.keys(n).forEach((x) => { if (n[x] === '' || n[x] === undefined) delete n[x]; });
     if (VSECS.includes(k) && window.VLT && VLT.on()) { if (!VLT.open()) return fail('Сейф закрыт: откройте сейф и сохраните ещё раз.'); try { await VLT.encClient(n); } catch (e) { return fail('Не удалось зашифровать пароли: ' + e.message); } }
     if (JSON.stringify(n).length > 28000) return fail('Карточка слишком большая: сократите примечания или доступы.');
